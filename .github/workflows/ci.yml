@@ -1,0 +1,41 @@
+name: CI
+on: [push, pull_request]
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: mariadb:11
+        env:
+          MARIADB_DATABASE: inazuma
+          MARIADB_USER: inazuma
+          MARIADB_PASSWORD: ci
+          MARIADB_RANDOM_ROOT_PASSWORD: "yes"
+        ports: ["3306:3306"]
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-retries=20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_NAME: inazuma
+      DB_USER: inazuma
+      DB_PASSWORD: ci
+    steps:
+      - uses: actions/checkout@v4
+      - name: Revisar la sintaxis de PHP
+        run: find . -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Preparar la base de datos
+        run: |
+          mysql -h 127.0.0.1 -u inazuma -pci inazuma < database/esquema.sql
+          php bin/crear-demo.php
+      - name: Pruebas de extremo a extremo
+        run: |
+          npm install
+          npx playwright install --with-deps chromium
+          php -S 127.0.0.1:8080 -t public > servidor.log 2>&1 &
+          sleep 2
+          npm test || (cat servidor.log; exit 1)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas
+          path: capturas

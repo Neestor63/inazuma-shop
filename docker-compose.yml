@@ -1,0 +1,30 @@
+services:
+  web:
+    build: .
+    ports: ["8080:80"]
+    environment:
+      DB_HOST: db
+      DB_NAME: inazuma
+      DB_USER: inazuma
+      DB_PASSWORD: ${DB_PASSWORD:-solo-para-desarrollo}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: inazuma
+      MARIADB_USER: inazuma
+      MARIADB_PASSWORD: ${DB_PASSWORD:-solo-para-desarrollo}
+      MARIADB_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - datos:/var/lib/mysql
+      - ./database/esquema.sql:/docker-entrypoint-initdb.d/esquema.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      retries: 20
+
+volumes:
+  datos:
